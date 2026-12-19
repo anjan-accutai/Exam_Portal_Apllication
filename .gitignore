@@ -1,0 +1,50 @@
+# Build & Release Artifacts
+dist/
+**/dist/
+**/build/
+*.apk
+*.aab
+*.exe
+*.msi
+*.zip
+
+# Flutter / Dart
+.dart_tool/
+.packages
+.flutter-plugins-dependencies
+**/.flutter-plugins-dependencies
+*.iml
+
+# Python (Migration Scripts)
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Local Databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+
+# Signing & Secrets
+*.jks
+*.keystore
+**/android/key.properties
+.env
+**/.env
+.env.*
+**/.env.*
+!.env.example
+!**/.env.example
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log
+*.tmp

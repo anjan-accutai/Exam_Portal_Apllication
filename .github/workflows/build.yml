@@ -1,0 +1,85 @@
+name: Build APK and Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build_android_apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Initialize Android Runner & Generate App Icons
+        working-directory: app
+        run: |
+          flutter create . --platforms=android --project-name accutai_exam_portal
+          flutter pub get
+          dart run flutter_launcher_icons
+
+      - name: Build Release APK
+        working-directory: app
+        run: flutter build apk --release
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AccutaiExamPortal-Android-APK
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+
+  build_windows_exe:
+    name: Build Windows EXE Installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Initialize Windows Runner & Generate App Icons
+        working-directory: app
+        shell: pwsh
+        run: |
+          flutter create . --platforms=android,windows --project-name accutai_exam_portal
+          flutter pub get
+          dart run flutter_launcher_icons
+
+      - name: Build Windows Release EXE
+        working-directory: app
+        run: flutter build windows --release
+
+      - name: Build Single-File Setup.exe via Inno Setup
+        working-directory: app
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y
+          }
+          & $iscc "packaging\windows_installer.iss"
+
+      - name: Upload Windows Setup.exe Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AccutaiExamPortal-Windows-Setup
+          path: app/dist/AccutaiExamPortal_Setup.exe
+
+      - name: Upload Portable Windows Release Zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: AccutaiExamPortal-Windows-Portable
+          path: app/build/windows/x64/runner/Release/
