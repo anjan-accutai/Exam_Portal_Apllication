@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../services/portal_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
@@ -24,36 +25,23 @@ class StudentLoginScreen extends StatefulWidget {
 class _StudentLoginScreenState extends State<StudentLoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _studentIdCtrl = TextEditingController();
-  final _dobCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+  bool _obscurePassword = true;
   bool _submitting = false;
   String _error = '';
 
   @override
   void dispose() {
     _studentIdCtrl.dispose();
-    _dobCtrl.dispose();
+    _passwordCtrl.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickDob() async {
-    final parsedIso = parseDobToIso(_dobCtrl.text);
-    final initial = (parsedIso != null ? DateTime.tryParse(parsedIso) : null) ?? DateTime(2012, 1, 1);
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: DateTime(1980),
-      lastDate: DateTime.now(),
-    );
-    if (picked != null) {
-      _dobCtrl.text = formatDateAsDdMmYyyy(picked);
-    }
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    final isoDob = parseDobToIso(_dobCtrl.text);
-    if (isoDob == null) {
-      setState(() => _error = 'Enter a valid Date of Birth in DD/MM/YYYY format.');
+    final isoPasswordDob = parseCompactDobToIso(_passwordCtrl.text);
+    if (isoPasswordDob == null) {
+      setState(() => _error = 'Enter your 8-digit password with no spaces or special characters.');
       return;
     }
     setState(() {
@@ -61,7 +49,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
       _submitting = true;
     });
     try {
-      await widget.portal.studentLogin(_studentIdCtrl.text, isoDob);
+      await widget.portal.studentLogin(_studentIdCtrl.text, isoPasswordDob);
     } catch (e) {
       if (mounted) {
         setState(() => _error = e.toString());
@@ -89,7 +77,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
               Text('Student Login', style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 6),
               const Text(
-                'Sign in with your Student ID and Date of Birth to access your exam.',
+                'Sign in with your Student ID and Password to access your exam.',
                 style: TextStyle(color: AppColors.muted),
               ),
               const SizedBox(height: 16),
@@ -106,26 +94,33 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                 onFieldSubmitted: (_) => _submit(),
               ),
               const SizedBox(height: 14),
-              const Text('Date of Birth (DD/MM/YYYY)', style: TextStyle(fontWeight: FontWeight.w600)),
+              const Text('Password', style: TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               TextFormField(
-                controller: _dobCtrl,
+                controller: _passwordCtrl,
+                obscureText: _obscurePassword,
                 keyboardType: TextInputType.number,
-                inputFormatters: [DobInputFormatter()],
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(8),
+                ],
                 decoration: InputDecoration(
-                  hintText: 'DD/MM/YYYY',
+                  hintText: 'Enter your password',
                   suffixIcon: IconButton(
-                    icon: const Icon(Icons.calendar_today_outlined, size: 20),
-                    tooltip: 'Pick Date of Birth',
-                    onPressed: _pickDob,
+                    icon: Icon(
+                      _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                      size: 20,
+                    ),
+                    tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                    onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                   ),
                 ),
                 validator: (v) {
-                  if (v == null || v.trim().isEmpty) {
-                    return 'Enter your Date of Birth';
+                  if (v == null || v.isEmpty) {
+                    return 'Enter your password';
                   }
-                  if (parseDobToIso(v) == null) {
-                    return 'Enter a valid date (DD/MM/YYYY)';
+                  if (parseCompactDobToIso(v) == null) {
+                    return 'Enter 8 digits only (no spaces, / or .)';
                   }
                   return null;
                 },

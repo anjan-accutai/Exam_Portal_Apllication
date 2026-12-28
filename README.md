@@ -10,14 +10,14 @@ A serverless, cross-platform **Flutter** application for **Android (`.apk`)**, *
 ## Key Features
 - **Single Responsive UI (`app/lib/`):** Adapts automatically across Android phones, tablets, browsers, and desktop screens.
 - **Student Portal:**
-  - Sign in with **Student ID (`1050xxxxxx`)** and **Date of Birth (`DD/MM/YYYY`)** — typing digits automatically inserts `/` (e.g., `15052012` → `15/05/2012`), or use the calendar picker.
+  - Sign in with **Student ID (`1050xxxxxx`)** and **Password** (your 8-digit DOB `DDMMYYYY` with no spaces, `/`, or `.`, masked as a password field; Admin student registration enters DOB via `DD/MM/YYYY` with automatic `/`).
   - Switch between **1. Exams** and **2. Previous Results**.
   - Tab-switch / focus-loss violation tracking with automatic submission when limits are reached or time expires.
   - Downloadable Student Result PDFs.
 - **Admin Portal:**
   - Passcode-protected login with an in-app **Passcode** change dialog.
   - Student registration and exam configuration restricted to **Class 5 – Class 12** and **ICSE / CBSE** boards.
-  - **Board-based exams & multi-exam assignment:** Configure one or more exams per **Class + Board** and assign multiple exams simultaneously to a student.
+  - **Strict board isolation & multi-exam assignment:** Configure one or more exams per **Class + Board** and assign multiple exams simultaneously to a student; ICSE students can only be assigned ICSE exams/questions and CBSE students only CBSE exams/questions (enforced in both UI and PostgreSQL RPCs).
   - **Native PDF, Excel, & CSV:** Generates Student Result PDFs, Admin Exam Paper & Answer Key PDFs, 10-column `.xlsx` Question Bank templates/uploads (`Class`, `Board`, `Chapter`, `Sub Topic`, `Question`, `Option A-D`, `Correct Answer`) with strict per-row validation and rejection reporting, and filtered CSV exports directly in Dart (with browser downloads on Web).
 - **Server-Side Security (Supabase RLS + RPCs):** Direct anonymous table access is blocked by Row Level Security; all operations run through validated PostgreSQL RPC functions (`supabase/02_rpc_functions.sql`). Correct answers are never sent to the student app before or after the exam.
 

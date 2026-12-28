@@ -37,7 +37,8 @@ class ResponsiveShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final maxWidth = narrow ? 540.0 : 1040.0;
+    final screenW = MediaQuery.sizeOf(context).width;
+    final hPad = screenW < 600 ? 10.0 : 24.0;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -46,18 +47,16 @@ class ResponsiveShell extends StatelessWidget {
           : PreferredSize(
               preferredSize: const Size.fromHeight(62),
               child: Container(
+                width: double.infinity,
                 decoration: const BoxDecoration(
                   color: AppColors.surface,
                   border: Border(bottom: BorderSide(color: AppColors.border)),
                 ),
                 child: SafeArea(
                   bottom: false,
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1080),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        child: LayoutBuilder(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 8),
+                    child: LayoutBuilder(
                           builder: (context, constraints) {
                             final isCompact = constraints.maxWidth < 740;
                             return Row(
@@ -164,8 +163,6 @@ class ResponsiveShell extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
-            ),
       body: SafeArea(
         top: hideTopbar,
         child: Column(
@@ -173,13 +170,18 @@ class ResponsiveShell extends StatelessWidget {
             if (beforeBody != null) beforeBody!,
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: maxWidth),
-                    child: child,
-                  ),
-                ),
+                padding: EdgeInsets.symmetric(horizontal: hPad, vertical: narrow ? 28 : 16),
+                child: narrow
+                    ? Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: child,
+                        ),
+                      )
+                    : SizedBox(
+                        width: double.infinity,
+                        child: child,
+                      ),
               ),
             ),
           ],

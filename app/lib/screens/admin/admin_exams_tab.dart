@@ -281,8 +281,15 @@ class _AdminExamsTabState extends State<AdminExamsTab> {
     int examConfigId,
     bool enable,
   ) async {
+    final cfgList = _examConfigs.where((c) => c['id'] == examConfigId).toList();
+    final cfgBoard = cfgList.isNotEmpty
+        ? (cfgList.first['board']?.toString().trim().toLowerCase() ?? '')
+        : '';
     final ids = (enable
-            ? targetStudents.where((s) => s['is_active'] == true)
+            ? targetStudents.where((s) =>
+                s['is_active'] == true &&
+                (cfgBoard.isEmpty ||
+                    (s['board']?.toString().trim().toLowerCase() ?? '') == cfgBoard))
             : targetStudents)
         .map((s) => s['student_id'].toString())
         .toList();
@@ -605,7 +612,7 @@ class _AdminExamsTabState extends State<AdminExamsTab> {
                   style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 4),
               const Text(
-                'Select an exam below and assign it to students. A student can hold multiple assigned exams simultaneously.',
+                'Select an exam below and assign it to students of the same board (ICSE students only get ICSE exams/questions; CBSE students only get CBSE).',
                 style: TextStyle(color: AppColors.muted),
               ),
               const SizedBox(height: 12),
@@ -677,6 +684,9 @@ class _AdminExamsTabState extends State<AdminExamsTab> {
                   ...displayedStudents.map((s) {
                     final sid = s['student_id'].toString();
                     final isActive = s['is_active'] == true;
+                    final studentBoard = s['board']?.toString().trim() ?? '';
+                    final boardMismatch = assignBrd.trim().isNotEmpty &&
+                        studentBoard.toLowerCase() != assignBrd.trim().toLowerCase();
                     final assignedList = (s['assigned_exams'] as List? ?? [])
                         .map((e) => Map<String, dynamic>.from(e as Map))
                         .toList();
@@ -724,7 +734,9 @@ class _AdminExamsTabState extends State<AdminExamsTab> {
                                         ? const BorderSide(color: AppColors.inputBorder)
                                         : null,
                                   ),
-                                  onPressed: (!isActive || _busyId == sid)
+                                  onPressed: (!isActive ||
+                                          (boardMismatch && !hasSelectedExam) ||
+                                          _busyId == sid)
                                       ? null
                                       : () => _toggleStudentExam(s, assignId, !hasSelectedExam),
                                   child: Text(
@@ -732,7 +744,9 @@ class _AdminExamsTabState extends State<AdminExamsTab> {
                                         ? 'Left Institute'
                                         : hasSelectedExam
                                             ? 'Unassign Selected'
-                                            : 'Assign Selected',
+                                            : boardMismatch
+                                                ? '$studentBoard Only'
+                                                : 'Assign Selected',
                                   ),
                                 ),
                             ],

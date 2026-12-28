@@ -502,7 +502,8 @@ BEGIN
     INTO v_assigned_exams
     FROM public.student_exams se
     JOIN public.exam_configs ec ON ec.id = se.exam_config_id
-    WHERE se.student_id = p_student.student_id;
+    WHERE se.student_id = p_student.student_id
+      AND lower(trim(ec.board)) = lower(trim(p_student.board));
 
     -- Check for active attempt and sync expiry
     SELECT * INTO v_active
@@ -579,7 +580,8 @@ BEGIN
     INTO v_assigned_exams
     FROM public.student_exams se
     JOIN public.exam_configs ec ON ec.id = se.exam_config_id
-    WHERE se.student_id = p_student.student_id;
+    WHERE se.student_id = p_student.student_id
+      AND lower(trim(ec.board)) = lower(trim(p_student.board));
 
     v_past_results := private_portal._get_submitted_attempts(p_student.student_id);
 
@@ -624,21 +626,29 @@ AS $$
 DECLARE
     v_clean_id TEXT := upper(trim(COALESCE(p_student_id, '')));
     v_clean_dob TEXT := trim(COALESCE(p_dob, ''));
+    v_compact_digits TEXT;
+    v_iso_from_compact TEXT := '';
     v_student public.students;
     v_token TEXT;
 BEGIN
     PERFORM private_portal._cleanup_expired_sessions();
 
     IF v_clean_id = '' OR v_clean_dob = '' THEN
-        RAISE EXCEPTION 'Student ID and Date of Birth are required.' USING ERRCODE = 'P0001';
+        RAISE EXCEPTION 'Student ID and Password are required.' USING ERRCODE = 'P0001';
+    END IF;
+
+    IF v_clean_dob ~ '^\d{8}$' THEN
+        v_compact_digits := v_clean_dob;
+        v_iso_from_compact := substr(v_compact_digits, 5, 4) || '-' || substr(v_compact_digits, 3, 2) || '-' || substr(v_compact_digits, 1, 2);
     END IF;
 
     SELECT * INTO v_student
     FROM public.students
-    WHERE student_id = v_clean_id AND dob = v_clean_dob;
+    WHERE student_id = v_clean_id
+      AND (dob = v_clean_dob OR (v_iso_from_compact <> '' AND dob = v_iso_from_compact));
 
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'Invalid Student ID or Date of Birth.' USING ERRCODE = 'P0001';
+        RAISE EXCEPTION 'Invalid Student ID or Password.' USING ERRCODE = 'P0001';
     END IF;
 
     IF COALESCE(v_student.is_active, 0) = 0 THEN
@@ -784,6 +794,13 @@ BEGIN
         RAISE EXCEPTION 'This exam is not assigned to you.' USING ERRCODE = 'P0001';
     END IF;
 
+    IF lower(trim(COALESCE(v_ec.board, ''))) <> lower(trim(COALESCE(v_student.board, ''))) THEN
+        RAISE EXCEPTION 'Board mismatch: % students cannot take % board exams or questions.',
+            COALESCE(NULLIF(trim(v_student.board), ''), 'Unknown'),
+            COALESCE(NULLIF(trim(v_ec.board), ''), 'Unknown')
+            USING ERRCODE = 'P0001';
+    END IF;
+
     v_needed := GREATEST(1, COALESCE(v_ec.question_count, 10));
     v_exam_name := COALESCE(NULLIF(trim(v_ec.exam_name), ''), private_portal._setting('exam_title', 'General Assessment Exam'));
 
@@ -804,7 +821,7 @@ BEGIN
         FROM public.questions
         WHERE is_active = 1
           AND lower(trim(class_name)) = lower(trim(v_ec.class_name))
-          AND lower(trim(board)) = lower(trim(v_ec.board))
+          AND lower(trim(board)) = lower(trim(v_student.board))
           AND (coalesce(array_length(v_chapters, 1), 0) = 0 OR lower(trim(chapter)) = ANY(v_chapters))
           AND (coalesce(array_length(v_sub_topics, 1), 0) = 0 OR lower(trim(sub_topic)) = ANY(v_sub_topics))
         ORDER BY random()
@@ -1747,20 +1764,30 @@ AS $$
 DECLARE
     v_clean_id TEXT := upper(trim(COALESCE(p_student_id, '')));
     v_is_active INTEGER;
+    v_student_board TEXT;
+    v_ec_board TEXT;
 BEGIN
     PERFORM private_portal._require_admin(p_token);
 
-    SELECT is_active INTO v_is_active FROM public.students WHERE student_id = v_clean_id;
+    SELECT is_active, board INTO v_is_active, v_student_board FROM public.students WHERE student_id = v_clean_id;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Student % not found.', v_clean_id USING ERRCODE = 'P0001';
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM public.exam_configs WHERE id = p_exam_config_id) THEN
+    SELECT board INTO v_ec_board FROM public.exam_configs WHERE id = p_exam_config_id;
+    IF NOT FOUND THEN
         RAISE EXCEPTION 'Exam configuration not found.' USING ERRCODE = 'P0001';
     END IF;
 
     IF COALESCE(p_exam_enabled, FALSE) AND COALESCE(v_is_active, 0) = 0 THEN
         RAISE EXCEPTION 'Cannot assign an exam to a student who has left the institute.' USING ERRCODE = 'P0001';
+    END IF;
+
+    IF COALESCE(p_exam_enabled, FALSE) AND lower(trim(COALESCE(v_student_board, ''))) <> lower(trim(COALESCE(v_ec_board, ''))) THEN
+        RAISE EXCEPTION 'Board mismatch: cannot assign a % exam to a % student.',
+            COALESCE(NULLIF(trim(v_ec_board), ''), 'Unknown'),
+            COALESCE(NULLIF(trim(v_student_board), ''), 'Unknown')
+            USING ERRCODE = 'P0001';
     END IF;
 
     IF COALESCE(p_exam_enabled, FALSE) THEN
@@ -1799,10 +1826,12 @@ DECLARE
     v_cnt INTEGER := 0;
     v_now TEXT := private_portal._utc_iso(clock_timestamp());
     v_sid TEXT;
+    v_ec_board TEXT;
 BEGIN
     PERFORM private_portal._require_admin(p_token);
 
-    IF NOT EXISTS (SELECT 1 FROM public.exam_configs WHERE id = p_exam_config_id) THEN
+    SELECT board INTO v_ec_board FROM public.exam_configs WHERE id = p_exam_config_id;
+    IF NOT FOUND THEN
         RAISE EXCEPTION 'Exam configuration not found.' USING ERRCODE = 'P0001';
     END IF;
 
@@ -1819,7 +1848,9 @@ BEGIN
         INSERT INTO public.student_exams (student_id, exam_config_id, assigned_at)
         SELECT s.student_id, p_exam_config_id, v_now
         FROM public.students s
-        WHERE s.student_id = ANY(v_ids) AND s.is_active = 1
+        WHERE s.student_id = ANY(v_ids)
+          AND s.is_active = 1
+          AND lower(trim(COALESCE(s.board, ''))) = lower(trim(COALESCE(v_ec_board, '')))
         ON CONFLICT (student_id, exam_config_id) DO NOTHING;
         GET DIAGNOSTICS v_cnt = ROW_COUNT;
     ELSE

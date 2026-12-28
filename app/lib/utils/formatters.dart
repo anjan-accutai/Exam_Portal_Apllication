@@ -157,6 +157,14 @@ String? parseDobToIso(String? raw) {
   return '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}';
 }
 
+/// Parses strictly 8-digit DDMMYYYY (no spaces, '/', '.', or '-') into ISO YYYY-MM-DD.
+String? parseCompactDobToIso(String? raw) {
+  final clean = raw ?? '';
+  final match = RegExp(r'^(\d{2})(\d{2})(\d{4})$').firstMatch(clean);
+  if (match == null) return null;
+  return parseDobToIso('${match.group(1)}/${match.group(2)}/${match.group(3)}');
+}
+
 /// Formats stored ISO YYYY-MM-DD DOB as DD/MM/YYYY for UI display.
 String formatDobDisplay(String? raw) {
   final clean = (raw ?? '').trim();

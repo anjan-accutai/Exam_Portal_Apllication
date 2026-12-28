@@ -49,6 +49,13 @@ void main() {
       const TextEditingValue(text: '15', selection: TextSelection.collapsed(offset: 2)),
     );
     expect(backspaced.text, '15');
+
+    // Compact 8-digit DOB password (no spaces or special chars)
+    expect(parseCompactDobToIso('15052012'), '2012-05-15');
+    expect(parseCompactDobToIso('15/05/2012'), isNull);
+    expect(parseCompactDobToIso('15.05.2012'), isNull);
+    expect(parseCompactDobToIso('15 05 2012'), isNull);
+    expect(parseCompactDobToIso('31022012'), isNull);
   });
 
   test('CsvHelper filters and escapes CSV properly', () {
@@ -247,13 +254,20 @@ void main() {
       initialized: true,
     );
 
-    // 1. Student Login
+    // 1. Student Login (must say Password, not DOB/Date of Birth, and strip /, ., spaces)
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.build(),
       home: StudentLoginScreen(portal: portal, onSwitchToAdmin: () {}),
     ));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    expect(find.text('Password'), findsOneWidget);
+    expect(find.textContaining('Date of Birth'), findsNothing);
+    expect(find.textContaining('DOB'), findsNothing);
+    final pwField = find.byType(TextFormField).at(1);
+    await tester.enterText(pwField, '15/05.2012 ');
+    await tester.pump();
+    expect(find.text('15052012'), findsOneWidget);
 
     // 2. Admin Login
     await tester.pumpWidget(MaterialApp(

@@ -284,6 +284,8 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
       timerFg = AppColors.primary;
     }
 
+    final screenW = MediaQuery.sizeOf(context).width;
+    final hudHPad = screenW < 600 ? 10.0 : 24.0;
     final hud = Container(
       width: double.infinity,
       decoration: const BoxDecoration(
@@ -291,12 +293,9 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
         border: Border(bottom: BorderSide(color: AppColors.border)),
         boxShadow: [BoxShadow(color: Color(0x0D0F172A), blurRadius: 6, offset: Offset(0, 2))],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1040),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
+      padding: EdgeInsets.symmetric(horizontal: hudHPad, vertical: 10),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
               final titleRow = Row(
                 children: [
                   Image.asset('assets/accutai-logo.png', height: 30, fit: BoxFit.contain),
@@ -359,9 +358,7 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
               );
             },
           ),
-        ),
-      ),
-    );
+        );
 
     return ResponsiveShell(
       title: examTitle,
