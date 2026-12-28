@@ -2,7 +2,7 @@
 
 A serverless, cross-platform **Flutter** application for **Android (`.apk`)**, **Windows Desktop (`.exe` / `Setup.exe`)**, and **Web**, backed directly by **Supabase PostgreSQL** (no separate backend server required).
 
-**Current Version:** `1.0.0` (`1.0.0+1` in `app/pubspec.yaml`)  
+**Current Version:** `2.0.0` (`2.0.0+2` in `app/pubspec.yaml`)  
 **Repository:** https://github.com/anjan-accutai/Exam_Portal_Apllication
 
 ---
