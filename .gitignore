@@ -11,17 +11,23 @@ dist/
 # Flutter / Dart
 .dart_tool/
 .packages
+.flutter-plugins
+**/.flutter-plugins
 .flutter-plugins-dependencies
 **/.flutter-plugins-dependencies
 *.iml
+debug-info/
+**/debug-info/
 
 # Python (Migration Scripts)
 __pycache__/
 **/__pycache__/
 *.py[cod]
 .venv/
+.venv*/
 venv/
 .pytest_cache/
+**/.pytest_cache/
 
 # Local Databases
 *.db
@@ -46,5 +52,6 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+**/.idea/
 *.log
 *.tmp

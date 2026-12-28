@@ -117,7 +117,9 @@ class _AdminQuestionsTabState extends State<AdminQuestionsTab> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Clear Question Bank?'),
-        content: const Text('Delete all unused questions and deactivate referenced ones?'),
+        content: const Text(
+          'Permanently delete all questions from the Question Bank? Submitted student exam results remain saved in JSON format and downloadable as PDF.',
+        ),
         actions: [
           OutlinedButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -135,12 +137,9 @@ class _AdminQuestionsTabState extends State<AdminQuestionsTab> {
     try {
       final res = await widget.portal.clearQuestions();
       if (!mounted) return;
-      final deact = res['deactivated_referenced'] as int? ?? 0;
       setState(() {
         _skippedRowsReport = [];
-        _msg = deact > 0
-            ? 'Deleted ${res['deleted']} unused questions and deactivated $deact referenced questions.'
-            : 'Deleted all ${res['deleted']} question(s).';
+        _msg = 'Deleted all ${res['deleted']} question(s). Submitted results remain saved in JSON & PDF.';
       });
       await _loadQuestions();
     } catch (e) {

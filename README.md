@@ -18,7 +18,8 @@ A serverless, cross-platform **Flutter** application for **Android (`.apk`)**, *
   - Passcode-protected admin login (`Results`, `Students`, `Exams`, `Question Bank`, `Log out`), with full-width DataTables on desktop screens and responsive cards on mobile.
   - Student registration and exam configuration restricted to **Class 5 – Class 12** and **ICSE / CBSE** boards, plus live student search by name, ID, phone, or email.
   - **Strict board isolation & multi-exam assignment:** Configure one or more exams per **Class + Board** and assign multiple exams simultaneously to a student; ICSE students can only be assigned ICSE exams/questions and CBSE students only CBSE exams/questions (enforced in both UI and PostgreSQL RPCs).
-  - **Native PDF, Excel, & CSV:** Generates Student Result PDFs, Admin Exam Paper & Answer Key PDFs, 10-column `.xlsx` Question Bank templates/uploads (`Class`, `Board`, `Chapter`, `Sub Topic`, `Question`, `Option A-D`, `Correct Answer`) with strict per-row validation and rejection reporting, and filtered CSV exports directly in Dart (with browser downloads on Web).
+  - **JSON Default Result Storage & Full Set Deletion:** Submitted exam results (metadata, scores, and full question/answer breakdowns) are stored as JSON in `exam_attempts.result_json` (`JSONB`) upon completion, and temporary `answers` rows are pruned. Deleting an exam set or clearing the Question Bank permanently deletes all targeted questions from `questions` while keeping student results and PDF downloads intact.
+  - **Native PDF, Excel, & CSV:** Generates Student Result PDFs, Admin Exam Paper & Answer Key PDFs (from stored `result_json`), 10-column `.xlsx` Question Bank templates/uploads (`Class`, `Board`, `Chapter`, `Sub Topic`, `Question`, `Option A-D`, `Correct Answer`) with strict per-row validation and rejection reporting, and filtered CSV exports directly in Dart (with browser downloads on Web).
 - **Server-Side Security (Supabase RLS + RPCs):** Direct anonymous table access is blocked by Row Level Security; all operations run through validated PostgreSQL RPC functions (`supabase/02_rpc_functions.sql`). Correct answers are never sent to the student app before or after the exam.
 
 ---
@@ -71,7 +72,7 @@ Download prebuilt releases from the [GitHub Releases](https://github.com/anjan-a
 1. Open your Supabase project Dashboard → **SQL Editor**.
 2. Paste and run **`supabase/01_schema_and_rls.sql`**.
 3. Open a new query tab, paste and run **`supabase/02_rpc_functions.sql`**.
-4. **Security Step:** Immediately change the initial admin passcode seeded by `supabase/01_schema_and_rls.sql` inside the Admin **Passcode** dialog (or directly in `private_portal.portal_settings`).
+4. **Security Step:** Immediately change the initial admin passcode (`admin123`) seeded by `supabase/01_schema_and_rls.sql` via Supabase **SQL Editor** (`private_portal.portal_settings` or the `admin_update_passcode` RPC).
 5. *(Optional — Migrate existing data from a legacy SQLite database)*:
    ```powershell
    pip install "psycopg[binary]"

@@ -439,11 +439,11 @@ class PortalService extends ChangeNotifier {
     }));
   }
 
-  Future<void> deleteExamConfig(int examConfigId) async {
-    await _rpc('admin_delete_exam_config', {
+  Future<Map<String, dynamic>> deleteExamConfig(int examConfigId) async {
+    return Map<String, dynamic>.from(await _rpc('admin_delete_exam_config', {
       'p_token': _adminToken,
       'p_exam_config_id': examConfigId,
-    });
+    }));
   }
 
   Future<Map<String, dynamic>> listQuestions() async {

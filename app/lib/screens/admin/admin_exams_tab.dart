@@ -215,7 +215,7 @@ class _AdminExamsTabState extends State<AdminExamsTab> {
       builder: (ctx) => AlertDialog(
         title: const Text('Delete Exam Configuration?'),
         content: Text(
-          'Delete "${cfg['exam_name']}" for ${cfg['class_name']} (${cfg['board']})? Any pending assignments for this exam will be removed (past submitted results are kept).',
+          'Delete "${cfg['exam_name']}" and its matching questions for ${cfg['class_name']} (${cfg['board']})? Pending assignments will be removed, while past submitted results remain saved in JSON and downloadable as PDF.',
         ),
         actions: [
           OutlinedButton(
@@ -232,11 +232,12 @@ class _AdminExamsTabState extends State<AdminExamsTab> {
     );
     if (ok != true) return;
     try {
-      await widget.portal.deleteExamConfig(id);
+      final res = await widget.portal.deleteExamConfig(id);
       if (!mounted) return;
       if (_editingConfigId == id) _editingConfigId = null;
       if (_assignConfigId == id) _assignConfigId = null;
-      setState(() => _msg = 'Deleted exam "${cfg['exam_name']}".');
+      final delQ = res['deleted_questions'] as int? ?? 0;
+      setState(() => _msg = 'Deleted exam "${cfg['exam_name']}" and $delQ matching question(s).');
       await _loadAll();
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());

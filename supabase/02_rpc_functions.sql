@@ -176,6 +176,12 @@ BEGIN
         score = v_score
     WHERE id = p_attempt_id AND status = 'in_progress';
 
+    UPDATE public.exam_attempts
+    SET result_json = private_portal._build_result_summary_from_answers(p_attempt_id, TRUE)
+    WHERE id = p_attempt_id AND status = 'submitted';
+
+    DELETE FROM public.answers WHERE attempt_id = p_attempt_id;
+
     -- Remove only this completed exam assignment so remaining assigned exams stay pending
     IF v_attempt.exam_config_id IS NOT NULL THEN
         DELETE FROM public.student_exams
@@ -278,7 +284,7 @@ AS $$
     );
 $$;
 
-CREATE OR REPLACE FUNCTION private_portal._build_result_summary(
+CREATE OR REPLACE FUNCTION private_portal._build_result_summary_from_answers(
     p_attempt_id INTEGER,
     p_include_paper BOOLEAN DEFAULT FALSE
 )
@@ -301,8 +307,8 @@ DECLARE
     v_questions JSONB := '[]'::jsonb;
     v_exam_title TEXT := private_portal._setting('exam_title', 'General Assessment Exam');
 BEGIN
-    v_attempt := private_portal._sync_attempt_expiry(p_attempt_id);
-    IF v_attempt.id IS NULL OR v_attempt.status <> 'submitted' THEN
+    SELECT * INTO v_attempt FROM public.exam_attempts WHERE id = p_attempt_id;
+    IF NOT FOUND OR v_attempt.status <> 'submitted' THEN
         RETURN NULL;
     END IF;
 
@@ -397,6 +403,85 @@ BEGIN
         'skipped_count', v_skipped,
         'questions', v_questions
     );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION private_portal._backfill_submitted_results_json()
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, private_portal
+AS $$
+DECLARE
+    v_aid INTEGER;
+BEGIN
+    FOR v_aid IN
+        SELECT id FROM public.exam_attempts
+        WHERE status = 'submitted' AND result_json IS NULL
+    LOOP
+        UPDATE public.exam_attempts
+        SET result_json = private_portal._build_result_summary_from_answers(v_aid, TRUE)
+        WHERE id = v_aid;
+        DELETE FROM public.answers WHERE attempt_id = v_aid;
+    END LOOP;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION private_portal._build_result_summary(
+    p_attempt_id INTEGER,
+    p_include_paper BOOLEAN DEFAULT FALSE
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, private_portal
+AS $$
+DECLARE
+    v_attempt public.exam_attempts;
+    v_student public.students;
+    v_res JSONB;
+    v_questions JSONB;
+BEGIN
+    v_attempt := private_portal._sync_attempt_expiry(p_attempt_id);
+    IF v_attempt.id IS NULL OR v_attempt.status <> 'submitted' THEN
+        RETURN NULL;
+    END IF;
+
+    SELECT * INTO v_student FROM public.students WHERE student_id = v_attempt.student_id;
+    IF NOT FOUND THEN
+        RETURN NULL;
+    END IF;
+
+    IF v_attempt.result_json IS NOT NULL THEN
+        v_res := v_attempt.result_json || jsonb_build_object(
+            'student_name', v_student.name,
+            'email', v_student.email,
+            'phone', v_student.phone,
+            'class_name', v_student.class_name,
+            'board', v_student.board
+        );
+        IF NOT p_include_paper THEN
+            SELECT COALESCE(
+                jsonb_agg(
+                    jsonb_build_object(
+                        'question_order', q->'question_order',
+                        'question_text', q->'question_text',
+                        'selected_option', q->'selected_option',
+                        'selected_answer_display', q->'selected_answer_display',
+                        'outcome', q->'outcome'
+                    )
+                    ORDER BY COALESCE((q->>'question_order')::INTEGER, 0) ASC
+                ),
+                '[]'::jsonb
+            )
+            INTO v_questions
+            FROM jsonb_array_elements(COALESCE(v_res->'questions', '[]'::jsonb)) AS q;
+            v_res := jsonb_set(v_res, '{questions}', v_questions);
+        END IF;
+        RETURN v_res;
+    END IF;
+
+    RETURN private_portal._build_result_summary_from_answers(p_attempt_id, p_include_paper);
 END;
 $$;
 
@@ -2123,8 +2208,17 @@ AS $$
 DECLARE
     v_sid TEXT;
     v_affected_students TEXT[];
+    v_ec public.exam_configs;
+    v_chapters TEXT[] := ARRAY[]::TEXT[];
+    v_subs TEXT[] := ARRAY[]::TEXT[];
+    v_deleted_q INTEGER := 0;
 BEGIN
     PERFORM private_portal._require_admin(p_token);
+    PERFORM private_portal._backfill_submitted_results_json();
+
+    SELECT * INTO v_ec
+    FROM public.exam_configs
+    WHERE id = p_exam_config_id;
 
     SELECT COALESCE(array_agg(DISTINCT student_id), ARRAY[]::TEXT[])
     INTO v_affected_students
@@ -2133,11 +2227,32 @@ BEGIN
 
     DELETE FROM public.exam_configs WHERE id = p_exam_config_id;
 
+    IF v_ec.id IS NOT NULL THEN
+        SELECT COALESCE(array_agg(lower(trim(value))), ARRAY[]::TEXT[])
+        INTO v_chapters
+        FROM jsonb_array_elements_text(COALESCE(NULLIF(v_ec.chapters_json, '')::jsonb, '[]'::jsonb));
+
+        SELECT COALESCE(array_agg(lower(trim(value))), ARRAY[]::TEXT[])
+        INTO v_subs
+        FROM jsonb_array_elements_text(COALESCE(NULLIF(v_ec.sub_topics_json, '')::jsonb, '[]'::jsonb));
+
+        DELETE FROM public.questions
+        WHERE lower(trim(class_name)) = lower(trim(v_ec.class_name))
+          AND lower(trim(board)) = lower(trim(v_ec.board))
+          AND (cardinality(v_chapters) = 0 OR lower(trim(chapter)) = ANY(v_chapters))
+          AND (cardinality(v_subs) = 0 OR lower(trim(sub_topic)) = ANY(v_subs));
+        GET DIAGNOSTICS v_deleted_q = ROW_COUNT;
+
+        IF (SELECT COUNT(*) FROM public.questions) = 0 THEN
+            PERFORM setval(pg_get_serial_sequence('public.questions', 'id'), 1, FALSE);
+        END IF;
+    END IF;
+
     FOREACH v_sid IN ARRAY v_affected_students LOOP
         PERFORM private_portal._sync_student_exam_flag(v_sid);
     END LOOP;
 
-    RETURN jsonb_build_object('ok', TRUE);
+    RETURN jsonb_build_object('ok', TRUE, 'deleted_questions', v_deleted_q);
 END;
 $$;
 
@@ -2212,11 +2327,9 @@ BEGIN
     END IF;
 
     IF COALESCE(p_replace_existing, FALSE) THEN
-        UPDATE public.questions SET is_active = 0;
-        DELETE FROM public.questions WHERE id NOT IN (SELECT DISTINCT question_id FROM public.answers);
-        IF (SELECT COUNT(*) FROM public.questions) = 0 THEN
-            PERFORM setval(pg_get_serial_sequence('public.questions', 'id'), 1, FALSE);
-        END IF;
+        PERFORM private_portal._backfill_submitted_results_json();
+        DELETE FROM public.questions;
+        PERFORM setval(pg_get_serial_sequence('public.questions', 'id'), 1, FALSE);
     END IF;
 
     SELECT COALESCE(MAX(display_order), 0) INTO v_max_order FROM public.questions;
@@ -2333,12 +2446,9 @@ SET search_path = public, private_portal
 AS $$
 BEGIN
     PERFORM private_portal._require_admin(p_token);
+    PERFORM private_portal._backfill_submitted_results_json();
 
-    BEGIN
-        DELETE FROM public.questions WHERE id = p_question_id;
-    EXCEPTION WHEN foreign_key_violation THEN
-        RAISE EXCEPTION 'Cannot delete a question used in past attempts.' USING ERRCODE = 'P0001';
-    END;
+    DELETE FROM public.questions WHERE id = p_question_id;
 
     IF (SELECT COUNT(*) FROM public.questions) = 0 THEN
         PERFORM setval(pg_get_serial_sequence('public.questions', 'id'), 1, FALSE);
@@ -2356,24 +2466,19 @@ SET search_path = public, private_portal
 AS $$
 DECLARE
     v_deleted INTEGER := 0;
-    v_remaining INTEGER := 0;
 BEGIN
     PERFORM private_portal._require_admin(p_token);
+    PERFORM private_portal._backfill_submitted_results_json();
 
-    UPDATE public.questions SET is_active = 0;
-    DELETE FROM public.questions WHERE id NOT IN (SELECT DISTINCT question_id FROM public.answers);
+    DELETE FROM public.questions;
     GET DIAGNOSTICS v_deleted = ROW_COUNT;
 
-    IF (SELECT COUNT(*) FROM public.questions) = 0 THEN
-        PERFORM setval(pg_get_serial_sequence('public.questions', 'id'), 1, FALSE);
-    END IF;
-
-    SELECT COUNT(*) INTO v_remaining FROM public.questions;
+    PERFORM setval(pg_get_serial_sequence('public.questions', 'id'), 1, FALSE);
 
     RETURN jsonb_build_object(
         'ok', TRUE,
         'deleted', v_deleted,
-        'deactivated_referenced', v_remaining
+        'deactivated_referenced', 0
     );
 END;
 $$;
