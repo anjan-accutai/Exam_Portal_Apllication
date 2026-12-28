@@ -442,76 +442,159 @@ class _AdminDashboardTabState extends State<AdminDashboardTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Exam Attempts (${filteredAttempts.length})',
+                'All Exam Results History (${filteredAttempts.length})',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 10),
               if (filteredAttempts.isEmpty)
-                const Text('No matching exam attempts.', style: TextStyle(color: AppColors.muted))
+                const Text('No exam results found for this filter.', style: TextStyle(color: AppColors.muted))
               else
-                ...filteredAttempts.take(80).map((a) {
-                  final aid = a['attempt_id'] as int;
-                  final sid = a['student_id'].toString();
-                  final isSub = a['status'] == 'submitted';
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceAlt,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Wrap(
-                      spacing: 12,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${a['name']} ($sid) · ${a['class_name']} · #${a['attempt_number']} ${a['exam_name']}',
-                              style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              isSub
-                                  ? 'Score: ${a['score_display']} (${a['percentage_display']}) · ${a['reason_label']} · Violations: ${a['violation_count']} · ${formatLocalDt(a['end_time']?.toString())}'
-                                  : 'In Progress · Started: ${formatLocalDt(a['start_time']?.toString())} · Violations: ${a['violation_count']}',
-                              style: const TextStyle(fontSize: 13, color: AppColors.muted),
-                            ),
-                          ],
-                        ),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            OutlinedButton(
-                              onPressed: () => _loadHistory(sid),
-                              child: const Text('History'),
-                            ),
-                            if (isSub) ...[
-                              OutlinedButton(
-                                onPressed: () => _downloadAttemptPdf(aid, isPaper: false),
-                                child: const Text('Result PDF'),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (constraints.maxWidth >= 860) {
+                      return PortalDataTable(
+                        columns: const [
+                          DataColumn(label: Text('Attempt')),
+                          DataColumn(label: Text('Exam Name')),
+                          DataColumn(label: Text('Student ID')),
+                          DataColumn(label: Text('Name')),
+                          DataColumn(label: Text('Phone')),
+                          DataColumn(label: Text('Class')),
+                          DataColumn(label: Text('Status')),
+                          DataColumn(label: Text('Score')),
+                          DataColumn(label: Text('%')),
+                          DataColumn(label: Text('How Ended')),
+                          DataColumn(label: Text('Violations')),
+                          DataColumn(label: Text('Date / Finished')),
+                          DataColumn(label: Text('Actions')),
+                        ],
+                        rows: filteredAttempts.take(80).map((a) {
+                          final aid = a['attempt_id'] as int;
+                          final sid = a['student_id'].toString();
+                          final isSub = a['status'] == 'submitted';
+                          return DataRow(
+                            cells: [
+                              DataCell(Text('#${a['attempt_number']}')),
+                              DataCell(Text(a['exam_name']?.toString() ?? '')),
+                              DataCell(SelectableText(sid, style: const TextStyle(fontFamily: 'monospace'))),
+                              DataCell(Text(a['name']?.toString() ?? '')),
+                              DataCell(Text((a['phone']?.toString() ?? '').isEmpty ? '-' : a['phone'].toString())),
+                              DataCell(Text((a['class_name']?.toString() ?? '').isEmpty ? '-' : a['class_name'].toString())),
+                              DataCell(StatusBadge(
+                                isSub ? 'Submitted' : 'In Progress',
+                                variant: isSub ? BadgeVariant.success : BadgeVariant.warning,
+                              )),
+                              DataCell(Text(
+                                a['score_display']?.toString() ?? '-',
+                                style: const TextStyle(fontWeight: FontWeight.w700),
+                              )),
+                              DataCell(Text(a['percentage_display']?.toString() ?? '-')),
+                              DataCell(Text(a['reason_label']?.toString() ?? '-')),
+                              DataCell(Text('${a['violation_count'] ?? 0}')),
+                              DataCell(Text(formatLocalDt(
+                                isSub ? a['end_time']?.toString() : a['start_time']?.toString(),
+                              ))),
+                              DataCell(Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  OutlinedButton(
+                                    onPressed: () => _loadHistory(sid),
+                                    child: const Text('History'),
+                                  ),
+                                  if (isSub) ...[
+                                    const SizedBox(width: 6),
+                                    OutlinedButton(
+                                      onPressed: () => _downloadAttemptPdf(aid, isPaper: false),
+                                      child: const Text('Result PDF'),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    OutlinedButton(
+                                      onPressed: () => _downloadAttemptPdf(aid, isPaper: true),
+                                      child: const Text('Paper PDF'),
+                                    ),
+                                  ],
+                                  const SizedBox(width: 6),
+                                  OutlinedButton(
+                                    onPressed: () =>
+                                        _deleteAttempt(aid, sid, a['exam_name']?.toString() ?? ''),
+                                    child: const Text('Delete', style: TextStyle(color: AppColors.danger)),
+                                  ),
+                                ],
+                              )),
+                            ],
+                          );
+                        }).toList(),
+                      );
+                    }
+
+                    return Column(
+                      children: filteredAttempts.take(80).map((a) {
+                        final aid = a['attempt_id'] as int;
+                        final sid = a['student_id'].toString();
+                        final isSub = a['status'] == 'submitted';
+                        return Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceAlt,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${a['name']} ($sid) · ${a['class_name']} · #${a['attempt_number']} ${a['exam_name']}',
+                                    style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    isSub
+                                        ? 'Score: ${a['score_display']} (${a['percentage_display']}) · ${a['reason_label']} · Violations: ${a['violation_count']} · ${formatLocalDt(a['end_time']?.toString())}'
+                                        : 'In Progress · Started: ${formatLocalDt(a['start_time']?.toString())} · Violations: ${a['violation_count']}',
+                                    style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                                  ),
+                                ],
                               ),
-                              OutlinedButton(
-                                onPressed: () => _downloadAttemptPdf(aid, isPaper: true),
-                                child: const Text('Paper PDF'),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  OutlinedButton(
+                                    onPressed: () => _loadHistory(sid),
+                                    child: const Text('History'),
+                                  ),
+                                  if (isSub) ...[
+                                    OutlinedButton(
+                                      onPressed: () => _downloadAttemptPdf(aid, isPaper: false),
+                                      child: const Text('Result PDF'),
+                                    ),
+                                    OutlinedButton(
+                                      onPressed: () => _downloadAttemptPdf(aid, isPaper: true),
+                                      child: const Text('Paper PDF'),
+                                    ),
+                                  ],
+                                  OutlinedButton(
+                                    onPressed: () =>
+                                        _deleteAttempt(aid, sid, a['exam_name']?.toString() ?? ''),
+                                    child: const Text('Delete', style: TextStyle(color: AppColors.danger)),
+                                  ),
+                                ],
                               ),
                             ],
-                            OutlinedButton(
-                              onPressed: () =>
-                                  _deleteAttempt(aid, sid, a['exam_name']?.toString() ?? ''),
-                              child: const Text('Delete', style: TextStyle(color: AppColors.danger)),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  );
-                }),
+                          ),
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
             ],
           ),
         ),
@@ -522,62 +605,125 @@ class _AdminDashboardTabState extends State<AdminDashboardTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Student Records (${filteredRecords.length})',
+                'Students — Institute Status (${filteredRecords.length})',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              const SizedBox(height: 10),
-              ...filteredRecords.take(80).map((r) {
-                final sid = r['student_id'].toString();
-                final active = r['is_active'] == true;
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceAlt,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Wrap(
-                    spacing: 12,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${r['name']} ($sid · ${r['class_name']}${(r['board']?.toString() ?? '').isNotEmpty ? ' · ${r['board']}' : ''})',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          Text(
-                            'Phone: ${r['phone']} · Assigned: ${r['assigned_count'] ?? 0} · Completed: ${r['completed_count']} · Latest: ${r['score_display']} (${r['percentage_display']})',
-                            style: const TextStyle(fontSize: 13, color: AppColors.muted),
-                          ),
+              const SizedBox(height: 4),
+              const Text(
+                'Toggle whether each student is currently studying in the institute or has left, or open their complete exam history.',
+                style: TextStyle(fontSize: 13, color: AppColors.muted),
+              ),
+              const SizedBox(height: 12),
+              if (filteredRecords.isEmpty)
+                const Text('No students found for this filter.', style: TextStyle(color: AppColors.muted))
+              else
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (constraints.maxWidth >= 860) {
+                      return PortalDataTable(
+                        columns: const [
+                          DataColumn(label: Text('Student ID')),
+                          DataColumn(label: Text('Name')),
+                          DataColumn(label: Text('Phone')),
+                          DataColumn(label: Text('Class')),
+                          DataColumn(label: Text('Board')),
+                          DataColumn(label: Text('Completed Exams')),
+                          DataColumn(label: Text('Institute Status')),
+                          DataColumn(label: Text('Exam History')),
                         ],
-                      ),
-                      Wrap(
-                        spacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          StatusBadge(
-                            active ? 'Studying' : 'Left Institute',
-                            variant: active ? BadgeVariant.success : BadgeVariant.danger,
+                        rows: filteredRecords.take(150).map((r) {
+                          final sid = r['student_id'].toString();
+                          final active = r['is_active'] == true;
+                          return DataRow(
+                            cells: [
+                              DataCell(SelectableText(sid, style: const TextStyle(fontFamily: 'monospace'))),
+                              DataCell(Text(r['name']?.toString() ?? '')),
+                              DataCell(Text((r['phone']?.toString() ?? '').isEmpty ? '-' : r['phone'].toString())),
+                              DataCell(Text((r['class_name']?.toString() ?? '').isEmpty ? '-' : r['class_name'].toString())),
+                              DataCell(Text((r['board']?.toString() ?? '').isEmpty ? '-' : r['board'].toString())),
+                              DataCell(Text('${r['completed_count'] ?? 0}')),
+                              DataCell(Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Switch(
+                                    value: active,
+                                    onChanged: _busyStatusId == sid ? null : (_) => _toggleStudentStatus(r),
+                                  ),
+                                  StatusBadge(
+                                    active ? 'Studying' : 'Left Institute',
+                                    variant: active ? BadgeVariant.success : BadgeVariant.danger,
+                                  ),
+                                ],
+                              )),
+                              DataCell(
+                                OutlinedButton(
+                                  onPressed: () => _loadHistory(sid),
+                                  child: const Text('View History'),
+                                ),
+                              ),
+                            ],
+                          );
+                        }).toList(),
+                      );
+                    }
+
+                    return Column(
+                      children: filteredRecords.take(150).map((r) {
+                        final sid = r['student_id'].toString();
+                        final active = r['is_active'] == true;
+                        return Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceAlt,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppColors.border),
                           ),
-                          OutlinedButton(
-                            onPressed: _busyStatusId == sid ? null : () => _toggleStudentStatus(r),
-                            child: Text(active ? 'Mark Left' : 'Mark Studying'),
+                          child: Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${r['name']} ($sid · ${r['class_name']}${(r['board']?.toString() ?? '').isNotEmpty ? ' · ${r['board']}' : ''})',
+                                    style: const TextStyle(fontWeight: FontWeight.w700),
+                                  ),
+                                  Text(
+                                    'Phone: ${r['phone']} · Assigned: ${r['assigned_count'] ?? 0} · Completed: ${r['completed_count']} · Latest: ${r['score_display']} (${r['percentage_display']})',
+                                    style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                                  ),
+                                ],
+                              ),
+                              Wrap(
+                                spacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  StatusBadge(
+                                    active ? 'Studying' : 'Left Institute',
+                                    variant: active ? BadgeVariant.success : BadgeVariant.danger,
+                                  ),
+                                  OutlinedButton(
+                                    onPressed: _busyStatusId == sid ? null : () => _toggleStudentStatus(r),
+                                    child: Text(active ? 'Mark Left' : 'Mark Studying'),
+                                  ),
+                                  OutlinedButton(
+                                    onPressed: () => _loadHistory(sid),
+                                    child: const Text('View History'),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
-                          OutlinedButton(
-                            onPressed: () => _loadHistory(sid),
-                            child: const Text('View History'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                );
-              }),
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
             ],
           ),
         ),

@@ -2,7 +2,7 @@
 
 A serverless, cross-platform **Flutter** application for **Android (`.apk`)**, **Windows Desktop (`.exe` / `Setup.exe`)**, and **Web**, backed directly by **Supabase PostgreSQL** (no separate backend server required).
 
-**Current Version:** `2.0.0` (`2.0.0+2` in `app/pubspec.yaml`)  
+**Current Version:** `2.0.1` (`2.0.1+3` in `app/pubspec.yaml`)  
 **Repository:** https://github.com/anjan-accutai/Exam_Portal_Apllication
 
 ---
@@ -15,8 +15,8 @@ A serverless, cross-platform **Flutter** application for **Android (`.apk`)**, *
   - Tab-switch / focus-loss violation tracking with automatic submission when limits are reached or time expires.
   - Downloadable Student Result PDFs.
 - **Admin Portal:**
-  - Passcode-protected login with an in-app **Passcode** change dialog.
-  - Student registration and exam configuration restricted to **Class 5 – Class 12** and **ICSE / CBSE** boards.
+  - Passcode-protected admin login (`Results`, `Students`, `Exams`, `Question Bank`, `Log out`), with full-width DataTables on desktop screens and responsive cards on mobile.
+  - Student registration and exam configuration restricted to **Class 5 – Class 12** and **ICSE / CBSE** boards, plus live student search by name, ID, phone, or email.
   - **Strict board isolation & multi-exam assignment:** Configure one or more exams per **Class + Board** and assign multiple exams simultaneously to a student; ICSE students can only be assigned ICSE exams/questions and CBSE students only CBSE exams/questions (enforced in both UI and PostgreSQL RPCs).
   - **Native PDF, Excel, & CSV:** Generates Student Result PDFs, Admin Exam Paper & Answer Key PDFs, 10-column `.xlsx` Question Bank templates/uploads (`Class`, `Board`, `Chapter`, `Sub Topic`, `Question`, `Option A-D`, `Correct Answer`) with strict per-row validation and rejection reporting, and filtered CSV exports directly in Dart (with browser downloads on Web).
 - **Server-Side Security (Supabase RLS + RPCs):** Direct anonymous table access is blocked by Row Level Security; all operations run through validated PostgreSQL RPC functions (`supabase/02_rpc_functions.sql`). Correct answers are never sent to the student app before or after the exam.

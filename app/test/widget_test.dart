@@ -4,6 +4,7 @@ import 'package:excel/excel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:accutai_exam_portal/screens/admin/admin_login_screen.dart';
+import 'package:accutai_exam_portal/screens/admin/admin_shell.dart';
 import 'package:accutai_exam_portal/screens/admin/admin_students_tab.dart';
 import 'package:accutai_exam_portal/screens/student/exam_screen.dart';
 import 'package:accutai_exam_portal/screens/student/guidelines_screen.dart';
@@ -392,5 +393,68 @@ void main() {
     expect(find.text('CBSE').last, findsOneWidget);
     expect(find.text('State Board'), findsNothing);
     expect(find.text('IB'), findsNothing);
+    await tester.tap(find.text('ICSE').last);
+    await tester.pumpAndSettle();
+
+    // Verify search bar renders cleanly without overflow and clears input
+    final searchField = find.byKey(const ValueKey('student_search_field'));
+    await tester.ensureVisible(searchField);
+    expect(searchField, findsOneWidget);
+    await tester.enterText(searchField, 'Priya');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final clearBtn = find.byTooltip('Clear search');
+    expect(clearBtn, findsOneWidget);
+    await tester.tap(clearBtn);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Clear search'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('matchesStudentQuery filters students by name, ID, phone, and email', () {
+    final student = <String, dynamic>{
+      'name': 'Priya Nair',
+      'student_id': '1050123456',
+      'phone': '9876543210',
+      'email': 'priya.nair@example.com',
+    };
+    expect(matchesStudentQuery(student, ''), isTrue);
+    expect(matchesStudentQuery(student, 'priya'), isTrue);
+    expect(matchesStudentQuery(student, '1050123'), isTrue);
+    expect(matchesStudentQuery(student, '98765'), isTrue);
+    expect(matchesStudentQuery(student, 'example.com'), isTrue);
+    expect(matchesStudentQuery(student, 'priya 1050'), isTrue);
+    expect(matchesStudentQuery(student, 'rohan'), isFalse);
+  });
+
+  testWidgets('AdminShell excludes Passcode nav item and renders cleanly at 1280x800',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final portal = PortalService(
+      initialAdminAuthenticated: true,
+      initialized: true,
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.build(),
+      home: AdminShell(portal: portal),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    expect(find.text('Results'), findsOneWidget);
+    expect(find.text('Students'), findsOneWidget);
+    expect(find.text('Exams'), findsOneWidget);
+    expect(find.text('Question Bank'), findsOneWidget);
+    expect(find.text('Log out'), findsOneWidget);
+    expect(find.text('Passcode'), findsNothing);
+
+    await tester.tap(find.text('Students'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('student_search_field')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

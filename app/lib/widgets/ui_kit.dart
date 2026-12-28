@@ -174,3 +174,56 @@ class StatGrid extends StatelessWidget {
     );
   }
 }
+
+/// Full-width horizontally scrollable DataTable styled like the web `.table-wrap`.
+class PortalDataTable extends StatelessWidget {
+  final List<DataColumn> columns;
+  final List<DataRow> rows;
+
+  const PortalDataTable({
+    super.key,
+    required this.columns,
+    required this.rows,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.border),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: constraints.maxWidth - 2),
+              child: DataTable(
+                headingRowColor: WidgetStateProperty.all(AppColors.surfaceAlt),
+                headingTextStyle: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+                dataTextStyle: const TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.text,
+                ),
+                horizontalMargin: 14,
+                columnSpacing: 18,
+                dataRowMinHeight: 46,
+                dataRowMaxHeight: 62,
+                dividerThickness: 1,
+                columns: columns,
+                rows: rows,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

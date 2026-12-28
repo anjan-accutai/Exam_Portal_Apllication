@@ -31,6 +31,7 @@ class _AdminStudentsTabState extends State<AdminStudentsTab> {
   final _emailCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _dobCtrl = TextEditingController();
+  final _searchCtrl = TextEditingController();
   String? _selectedClass;
   String? _selectedBoard;
 
@@ -55,6 +56,7 @@ class _AdminStudentsTabState extends State<AdminStudentsTab> {
     _emailCtrl.dispose();
     _phoneCtrl.dispose();
     _dobCtrl.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -184,6 +186,7 @@ class _AdminStudentsTabState extends State<AdminStudentsTab> {
   Widget build(BuildContext context) {
     final classOptions = extractSortedClasses(_students);
     final filtered = _students.where((s) {
+      if (!matchesStudentQuery(s, _searchCtrl.text)) return false;
       if (_classFilter != 'ALL' && (s['class_name']?.toString().trim() ?? '') != _classFilter) {
         return false;
       }
@@ -352,6 +355,25 @@ class _AdminStudentsTabState extends State<AdminStudentsTab> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 250),
+                        child: TextField(
+                          key: const ValueKey('student_search_field'),
+                          controller: _searchCtrl,
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            labelText: 'Search Student',
+                            hintText: 'Name, ID, phone, or email',
+                            suffixIcon: _searchCtrl.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Clear search',
+                                    icon: const Icon(Icons.clear, size: 18),
+                                    onPressed: () => setState(() => _searchCtrl.clear()),
+                                  ),
+                          ),
+                        ),
+                      ),
                       SizedBox(
                         width: 160,
                         child: DropdownButtonFormField<String>(
@@ -389,89 +411,154 @@ class _AdminStudentsTabState extends State<AdminStudentsTab> {
               else if (filtered.isEmpty)
                 const Text('No students found.', style: TextStyle(color: AppColors.muted))
               else
-                ...filtered.map((s) {
-                  final sid = s['student_id'].toString();
-                  final isActive = s['is_active'] == true;
-                  final attemptStatus = s['attempt_status']?.toString() ?? 'pending';
-                  final completedCnt = s['completed_count'] as int? ?? 0;
-                  final assignedCnt = (s['assigned_exams'] as List? ?? []).length;
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (constraints.maxWidth >= 860) {
+                      return PortalDataTable(
+                        columns: const [
+                          DataColumn(label: Text('Student ID')),
+                          DataColumn(label: Text('Name')),
+                          DataColumn(label: Text('Email')),
+                          DataColumn(label: Text('Number')),
+                          DataColumn(label: Text('Date of Birth')),
+                          DataColumn(label: Text('Class')),
+                          DataColumn(label: Text('Board')),
+                          DataColumn(label: Text('Institute Status')),
+                          DataColumn(label: Text('Exam Status')),
+                          DataColumn(label: Text('Action')),
+                        ],
+                        rows: filtered.map((s) {
+                          final sid = s['student_id'].toString();
+                          final isActive = s['is_active'] == true;
+                          return DataRow(
+                            cells: [
+                              DataCell(SelectableText(
+                                sid,
+                                style: const TextStyle(fontFamily: 'monospace'),
+                              )),
+                              DataCell(Text(s['name']?.toString() ?? '')),
+                              DataCell(Text((s['email']?.toString() ?? '').isEmpty ? '-' : s['email'].toString())),
+                              DataCell(Text((s['phone']?.toString() ?? '').isEmpty ? '-' : s['phone'].toString())),
+                              DataCell(Text(formatDobDisplay(s['dob']?.toString()))),
+                              DataCell(Text((s['class_name']?.toString() ?? '').isEmpty ? '-' : s['class_name'].toString())),
+                              DataCell(Text((s['board']?.toString() ?? '').isEmpty ? '-' : s['board'].toString())),
+                              DataCell(Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Switch(
+                                    value: isActive,
+                                    onChanged: _busyStatusId == sid ? null : (_) => _toggleStatus(s),
+                                  ),
+                                  StatusBadge(
+                                    isActive ? 'Studying' : 'Left Institute',
+                                    variant: isActive ? BadgeVariant.success : BadgeVariant.danger,
+                                  ),
+                                ],
+                              )),
+                              DataCell(_buildExamStatusBadge(s)),
+                              DataCell(
+                                OutlinedButton(
+                                  onPressed: () => _deleteStudent(sid),
+                                  child: const Text('Delete', style: TextStyle(color: AppColors.danger)),
+                                ),
+                              ),
+                            ],
+                          );
+                        }).toList(),
+                      );
+                    }
 
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceAlt,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Wrap(
-                      spacing: 12,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${s['name']} · $sid',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
+                    return Column(
+                      children: filtered.map((s) {
+                        final sid = s['student_id'].toString();
+                        final isActive = s['is_active'] == true;
+                        return Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceAlt,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${s['name']} · $sid',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${s['class_name']} (${s['board']}) · DOB: ${formatDobDisplay(s['dob']?.toString())} · Phone: ${s['phone']} · ${s['email']}',
+                                    style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                                  ),
+                                ],
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${s['class_name']} (${s['board']}) · DOB: ${formatDobDisplay(s['dob']?.toString())} · Phone: ${s['phone']} · ${s['email']}',
-                              style: const TextStyle(fontSize: 13, color: AppColors.muted),
-                            ),
-                          ],
-                        ),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            StatusBadge(
-                              attemptStatus == 'in_progress'
-                                  ? 'In Progress'
-                                  : assignedCnt > 0
-                                      ? '$assignedCnt Assigned'
-                                      : completedCnt > 0
-                                          ? '$completedCnt Completed'
-                                          : 'No Exam',
-                              variant: attemptStatus == 'in_progress'
-                                  ? BadgeVariant.warning
-                                  : assignedCnt > 0 || completedCnt > 0
-                                      ? BadgeVariant.success
-                                      : BadgeVariant.neutral,
-                            ),
-                            Switch(
-                              value: isActive,
-                              onChanged: _busyStatusId == sid ? null : (_) => _toggleStatus(s),
-                            ),
-                            Text(
-                              isActive ? 'Studying' : 'Left',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: isActive ? AppColors.success : AppColors.danger,
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  _buildExamStatusBadge(s),
+                                  Switch(
+                                    value: isActive,
+                                    onChanged: _busyStatusId == sid ? null : (_) => _toggleStatus(s),
+                                  ),
+                                  Text(
+                                    isActive ? 'Studying' : 'Left',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: isActive ? AppColors.success : AppColors.danger,
+                                    ),
+                                  ),
+                                  OutlinedButton(
+                                    onPressed: () => _deleteStudent(sid),
+                                    child: const Text('Delete', style: TextStyle(color: AppColors.danger)),
+                                  ),
+                                ],
                               ),
-                            ),
-                            OutlinedButton(
-                              onPressed: () => _deleteStudent(sid),
-                              child: const Text('Delete', style: TextStyle(color: AppColors.danger)),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  );
-                }),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  StatusBadge _buildExamStatusBadge(Map<String, dynamic> s) {
+    final attemptStatus = s['attempt_status']?.toString() ?? 'pending';
+    final completedCnt = s['completed_count'] as int? ?? 0;
+    final assignedCnt = (s['assigned_exams'] as List? ?? []).length;
+    return StatusBadge(
+      attemptStatus == 'in_progress'
+          ? 'In Progress'
+          : assignedCnt > 0
+              ? '$assignedCnt Assigned'
+              : completedCnt > 0
+                  ? '$completedCnt Completed'
+                  : 'No Exam',
+      variant: attemptStatus == 'in_progress'
+          ? BadgeVariant.warning
+          : assignedCnt > 0 || completedCnt > 0
+              ? BadgeVariant.success
+              : BadgeVariant.neutral,
     );
   }
 }

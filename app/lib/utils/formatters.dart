@@ -72,6 +72,27 @@ bool matchesNameOrId(Map<String, dynamic> item, String query) {
   return tokens.every((t) => fullName.contains(t) || studentId.contains(t));
 }
 
+bool matchesStudentQuery(Map<String, dynamic> item, String query) {
+  final tokens = query
+      .trim()
+      .toLowerCase()
+      .split(RegExp(r'\s+'))
+      .where((t) => t.isNotEmpty)
+      .toList();
+  if (tokens.isEmpty) return true;
+  final fullName = (item['name']?.toString() ?? '').toLowerCase();
+  final studentId = (item['student_id']?.toString() ?? '').toLowerCase();
+  final phone = (item['phone']?.toString() ?? '').toLowerCase();
+  final email = (item['email']?.toString() ?? '').toLowerCase();
+  return tokens.every(
+    (t) =>
+        fullName.contains(t) ||
+        studentId.contains(t) ||
+        phone.contains(t) ||
+        email.contains(t),
+  );
+}
+
 bool matchesStudentFilter(Map<String, dynamic> item, String nameQuery, String phoneQuery) {
   if (!matchesNameOrId(item, nameQuery)) return false;
   final cleanPhone = phoneQuery.trim().toLowerCase();

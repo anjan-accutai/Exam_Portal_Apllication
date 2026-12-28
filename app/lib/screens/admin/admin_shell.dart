@@ -18,70 +18,6 @@ class AdminShell extends StatefulWidget {
 class _AdminShellState extends State<AdminShell> {
   int _tabIndex = 0;
 
-  Future<void> _showChangePasscodeDialog() async {
-    final ctrl = TextEditingController();
-    String err = '';
-    bool saving = false;
-
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          title: const Text('Change Admin Passcode'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Enter a new passcode (minimum 4 characters).'),
-              const SizedBox(height: 10),
-              TextField(
-                controller: ctrl,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'New Passcode'),
-              ),
-              if (err.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(err, style: const TextStyle(color: Colors.red, fontSize: 13)),
-              ],
-            ],
-          ),
-          actions: [
-            OutlinedButton(
-              onPressed: saving ? null : () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: saving
-                  ? null
-                  : () async {
-                      setDlgState(() {
-                        err = '';
-                        saving = true;
-                      });
-                      try {
-                        await widget.portal.updateAdminPasscode(ctrl.text);
-                        if (ctx.mounted) Navigator.of(ctx).pop();
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Admin passcode updated.')),
-                          );
-                        }
-                      } catch (e) {
-                        setDlgState(() {
-                          err = e.toString();
-                          saving = false;
-                        });
-                      }
-                    },
-              child: Text(saving ? 'Saving...' : 'Save Passcode'),
-            ),
-          ],
-        ),
-      ),
-    );
-    ctrl.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final body = switch (_tabIndex) {
@@ -116,10 +52,6 @@ class _AdminShellState extends State<AdminShell> {
           label: 'Question Bank',
           isSelected: _tabIndex == 3,
           onTap: () => setState(() => _tabIndex = 3),
-        ),
-        NavActionItem(
-          label: 'Passcode',
-          onTap: _showChangePasscodeDialog,
         ),
         NavActionItem(
           label: 'Log out',
