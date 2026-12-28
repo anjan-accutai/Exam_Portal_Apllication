@@ -1,7 +1,7 @@
 name: accutai_exam_portal
 description: Accutai Exam Portal cross-platform Flutter application (Android & Windows) powered by Supabase.
 publish_to: 'none'
-version: 2.0.1+3
+version: 2.0.2+4
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
