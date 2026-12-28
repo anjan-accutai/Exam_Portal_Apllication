@@ -8,7 +8,7 @@ A serverless, cross-platform **Flutter** application for **Android (`.apk`)**, *
 ---
 
 ## Key Features
-- **Single Responsive UI (`app/lib/`):** Adapts automatically across Android phones, tablets, browsers, and desktop screens.
+- **Single Full-Screen Responsive UI (`app/lib/`):** Expands edge-to-edge across Android phones, tablets, browsers, and desktop screens (and launches maximized automatically on Windows).
 - **Student Portal:**
   - Sign in with **Student ID (`1050xxxxxx`)** and **Password** (your 8-digit DOB `DDMMYYYY` with no spaces, `/`, or `.`, masked as a password field; Admin student registration enters DOB via `DD/MM/YYYY` with automatic `/`).
   - Switch between **1. Exams** and **2. Previous Results**.
