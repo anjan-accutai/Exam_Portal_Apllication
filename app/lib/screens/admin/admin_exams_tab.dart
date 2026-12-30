@@ -163,6 +163,48 @@ class _AdminExamsTabState extends State<AdminExamsTab> {
     });
   }
 
+  void _focusStudentClassBoard(Map<String, dynamic> student) {
+    final stuClass = student['class_name']?.toString().trim() ?? '';
+    final stuBoard = student['board']?.toString().trim() ?? '';
+    final validClass = _defaultClasses.contains(stuClass);
+    final validBoard = _defaultBoards.contains(stuBoard);
+    if (!validClass && !validBoard) return;
+
+    final nextClass = validClass ? stuClass : _selectedClass;
+    final nextBoard = validBoard ? stuBoard : _selectedBoard;
+    if (nextClass == _selectedClass && nextBoard == _selectedBoard) return;
+
+    setState(() {
+      _selectedClass = nextClass;
+      _selectedBoard = nextBoard;
+      final matching = _examConfigs.where((c) {
+        return (c['class_name']?.toString().trim().toLowerCase() ?? '') ==
+                nextClass.trim().toLowerCase() &&
+            (c['board']?.toString().trim().toLowerCase() ?? '') ==
+                nextBoard.trim().toLowerCase();
+      }).toList();
+      if (matching.isNotEmpty) {
+        _assignConfigId = matching.first['id'] as int?;
+      }
+    });
+    _syncEditorForClassBoard();
+  }
+
+  void _onStudentSearchChanged(String value) {
+    setState(() {});
+    final q = value.trim();
+    if (q.isEmpty) return;
+    final matches = _students.where((s) => matchesNameOrId(s, q)).toList();
+    if (matches.isEmpty) return;
+    final pairs = matches
+        .map((s) =>
+            '${(s['class_name']?.toString().trim() ?? '')}||${(s['board']?.toString().trim() ?? '')}')
+        .toSet();
+    if (pairs.length == 1) {
+      _focusStudentClassBoard(matches.first);
+    }
+  }
+
   Future<void> _saveExamConfig() async {
     final count = int.tryParse(_qCountCtrl.text.trim());
     if (_selectedClass.trim().isEmpty || _selectedBoard.trim().isEmpty) {
@@ -255,6 +297,7 @@ class _AdminExamsTabState extends State<AdminExamsTab> {
     int examConfigId,
     bool nextEnable,
   ) async {
+    _focusStudentClassBoard(student);
     final sid = student['student_id'].toString();
     setState(() {
       _busyId = sid;
@@ -650,7 +693,7 @@ class _AdminExamsTabState extends State<AdminExamsTab> {
                       width: 230,
                       child: TextField(
                         controller: _searchCtrl,
-                        onChanged: (_) => setState(() {}),
+                        onChanged: _onStudentSearchChanged,
                         decoration: const InputDecoration(
                           labelText: 'Search Any Student (Name / ID)',
                           prefixIcon: Icon(Icons.search, size: 18),
@@ -693,15 +736,19 @@ class _AdminExamsTabState extends State<AdminExamsTab> {
                         .toList();
                     final hasSelectedExam = _isExamAssignedToStudent(s, assignId);
 
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceAlt,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Column(
+                    return InkWell(
+                      onTap: () => _focusStudentClassBoard(s),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceAlt,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Wrap(
@@ -774,6 +821,7 @@ class _AdminExamsTabState extends State<AdminExamsTab> {
                           ],
                         ],
                       ),
+                    ),
                     );
                   }),
               ],
