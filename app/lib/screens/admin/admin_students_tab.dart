@@ -146,7 +146,11 @@ class _AdminStudentsTabState extends State<AdminStudentsTab> {
       });
       await _loadStudents();
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) {
+        final msg = e.toString();
+        setState(() => _error = msg);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      }
     } finally {
       if (mounted) setState(() => _busyStatusId = '');
     }
@@ -442,18 +446,22 @@ class _AdminStudentsTabState extends State<AdminStudentsTab> {
                               DataCell(Text(formatDobDisplay(s['dob']?.toString()))),
                               DataCell(Text((s['class_name']?.toString() ?? '').isEmpty ? '-' : s['class_name'].toString())),
                               DataCell(Text((s['board']?.toString() ?? '').isEmpty ? '-' : s['board'].toString())),
-                              DataCell(Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Switch(
-                                    value: isActive,
-                                    onChanged: _busyStatusId == sid ? null : (_) => _toggleStatus(s),
-                                  ),
-                                  StatusBadge(
-                                    isActive ? 'Studying' : 'Left Institute',
-                                    variant: isActive ? BadgeVariant.success : BadgeVariant.danger,
-                                  ),
-                                ],
+                              DataCell(InkWell(
+                                onTap: _busyStatusId == sid ? null : () => _toggleStatus(s),
+                                borderRadius: BorderRadius.circular(999),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Switch(
+                                      value: isActive,
+                                      onChanged: _busyStatusId == sid ? null : (_) => _toggleStatus(s),
+                                    ),
+                                    StatusBadge(
+                                      isActive ? 'Studying' : 'Left Institute',
+                                      variant: isActive ? BadgeVariant.success : BadgeVariant.danger,
+                                    ),
+                                  ],
+                                ),
                               )),
                               DataCell(_buildExamStatusBadge(s)),
                               DataCell(

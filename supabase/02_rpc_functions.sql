@@ -1822,11 +1822,14 @@ BEGIN
 
     IF COALESCE(p_is_active, FALSE) THEN
         UPDATE public.students SET is_active = 1 WHERE student_id = v_clean_id;
+        GET DIAGNOSTICS v_cnt = ROW_COUNT;
     ELSE
         UPDATE public.students SET is_active = 0, exam_enabled = 0 WHERE student_id = v_clean_id;
-        DELETE FROM public.student_exams WHERE student_id = v_clean_id;
+        GET DIAGNOSTICS v_cnt = ROW_COUNT;
+        IF v_cnt > 0 THEN
+            DELETE FROM public.student_exams WHERE student_id = v_clean_id;
+        END IF;
     END IF;
-    GET DIAGNOSTICS v_cnt = ROW_COUNT;
     IF v_cnt = 0 THEN
         RAISE EXCEPTION 'Student % not found.', v_clean_id USING ERRCODE = 'P0001';
     END IF;

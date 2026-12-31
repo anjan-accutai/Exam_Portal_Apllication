@@ -60,7 +60,11 @@ class _AdminDashboardTabState extends State<AdminDashboardTab> {
       final res = await widget.portal.getAdminDashboard();
       if (mounted) setState(() => _data = res);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) {
+        final msg = e.toString();
+        setState(() => _error = msg);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -98,7 +102,11 @@ class _AdminDashboardTabState extends State<AdminDashboardTab> {
       await FileSaver.saveAndOpen(bytes, 'exam_results.csv', openAfterSave: false);
       if (mounted) setState(() => _flash = 'Exported exam_results.csv.');
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) {
+        final msg = e.toString();
+        setState(() => _error = msg);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      }
     }
   }
 
@@ -115,7 +123,11 @@ class _AdminDashboardTabState extends State<AdminDashboardTab> {
         '${prefix}_${result['student_id']}_attempt${result['attempt_number'] ?? 1}.pdf',
       );
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) {
+        final msg = e.toString();
+        setState(() => _error = msg);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      }
     }
   }
 
@@ -148,7 +160,11 @@ class _AdminDashboardTabState extends State<AdminDashboardTab> {
       await _loadDashboard();
       if (mounted && _selectedHistoryId == studentId) await _loadHistory(studentId);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) {
+        final msg = e.toString();
+        setState(() => _error = msg);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      }
     }
   }
 
@@ -170,7 +186,11 @@ class _AdminDashboardTabState extends State<AdminDashboardTab> {
       await _loadDashboard();
       if (mounted && _selectedHistoryId == sid) await _loadHistory(sid);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) {
+        final msg = e.toString();
+        setState(() => _error = msg);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      }
     } finally {
       if (mounted) setState(() => _busyStatusId = '');
     }
@@ -642,18 +662,22 @@ class _AdminDashboardTabState extends State<AdminDashboardTab> {
                               DataCell(Text((r['class_name']?.toString() ?? '').isEmpty ? '-' : r['class_name'].toString())),
                               DataCell(Text((r['board']?.toString() ?? '').isEmpty ? '-' : r['board'].toString())),
                               DataCell(Text('${r['completed_count'] ?? 0}')),
-                              DataCell(Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Switch(
-                                    value: active,
-                                    onChanged: _busyStatusId == sid ? null : (_) => _toggleStudentStatus(r),
-                                  ),
-                                  StatusBadge(
-                                    active ? 'Studying' : 'Left Institute',
-                                    variant: active ? BadgeVariant.success : BadgeVariant.danger,
-                                  ),
-                                ],
+                              DataCell(InkWell(
+                                onTap: _busyStatusId == sid ? null : () => _toggleStudentStatus(r),
+                                borderRadius: BorderRadius.circular(999),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Switch(
+                                      value: active,
+                                      onChanged: _busyStatusId == sid ? null : (_) => _toggleStudentStatus(r),
+                                    ),
+                                    StatusBadge(
+                                      active ? 'Studying' : 'Left Institute',
+                                      variant: active ? BadgeVariant.success : BadgeVariant.danger,
+                                    ),
+                                  ],
+                                ),
                               )),
                               DataCell(
                                 OutlinedButton(
