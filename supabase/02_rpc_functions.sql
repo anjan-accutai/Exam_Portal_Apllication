@@ -1733,7 +1733,6 @@ DECLARE
     v_dob TEXT := trim(COALESCE(p_dob, ''));
     v_class TEXT := trim(COALESCE(p_class_name, ''));
     v_board TEXT := trim(COALESCE(p_board, ''));
-    v_digits TEXT;
     v_id TEXT := upper(trim(COALESCE(p_student_id, '')));
     v_tries INTEGER := 0;
 BEGIN
@@ -1747,9 +1746,8 @@ BEGIN
         RAISE EXCEPTION 'Please enter a valid email address.' USING ERRCODE = 'P0001';
     END IF;
 
-    v_digits := regexp_replace(v_phone, '\D', '', 'g');
-    IF length(v_digits) < 7 OR length(v_digits) > 15 THEN
-        RAISE EXCEPTION 'Please enter a valid phone number (7 to 15 digits).' USING ERRCODE = 'P0001';
+    IF v_phone !~ '^\d{10}$' THEN
+        RAISE EXCEPTION 'Please enter a valid 10-digit numeric phone number.' USING ERRCODE = 'P0001';
     END IF;
 
     IF v_id = '' THEN

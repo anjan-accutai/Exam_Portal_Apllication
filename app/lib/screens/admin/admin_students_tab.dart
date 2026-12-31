@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../services/portal_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
@@ -252,14 +253,25 @@ class _AdminStudentsTabState extends State<AdminStudentsTab> {
                         SizedBox(
                           width: w,
                           child: TextFormField(
+                            key: const ValueKey('student_phone_field'),
                             controller: _phoneCtrl,
-                            keyboardType: TextInputType.phone,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(10),
+                            ],
                             decoration: const InputDecoration(
                               labelText: 'Phone Number',
                               hintText: 'e.g., 9876543210',
                             ),
-                            validator: (v) =>
-                                (v == null || v.trim().isEmpty) ? 'Required' : null,
+                            validator: (v) {
+                              final val = (v ?? '').trim();
+                              if (val.isEmpty) return 'Required';
+                              if (!RegExp(r'^\d{10}$').hasMatch(val)) {
+                                return 'Enter 10 digits';
+                              }
+                              return null;
+                            },
                           ),
                         ),
                         SizedBox(

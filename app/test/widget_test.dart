@@ -396,6 +396,14 @@ void main() {
     await tester.tap(find.text('ICSE').last);
     await tester.pumpAndSettle();
 
+    // Verify phone field accepts digits only and limits length to 10 digits
+    final phoneField = find.byKey(const ValueKey('student_phone_field'));
+    await tester.ensureVisible(phoneField);
+    await tester.enterText(phoneField, '98ab76543210999');
+    await tester.pumpAndSettle();
+    final phoneWidget = tester.widget<TextFormField>(phoneField);
+    expect(phoneWidget.controller?.text, '9876543210');
+
     // Verify search bar renders cleanly without overflow and clears input
     final searchField = find.byKey(const ValueKey('student_search_field'));
     await tester.ensureVisible(searchField);
